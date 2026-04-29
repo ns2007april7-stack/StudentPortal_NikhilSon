@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Mini Battle Royale</title>
+<style>
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #0a1f2e;
+}
+canvas {
+  display: block;
+}
+</style>
+</head>
+
+<body>
+<canvas id="game"></canvas>
+
+<script>
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+/* ===== PLAYER ===== */
+let player = {
+  x: canvas.width/2,
+  y: canvas.height/2,
+  size: 15,
+  speed: 4,
+  hp: 100
+};
+
+/* ===== BULLETS ===== */
+let bullets = [];
+
+/* ===== ENEMIES ===== */
+let enemies = [];
+for(let i=0;i<10;i++){
+  enemies.push({
+    x: Math.random()*canvas.width,
+    y: Math.random()*canvas.height,
+    size: 15,
+    speed: 1.5,
+    hp: 50
+  });
+}
+
+/* ===== SAFE ZONE ===== */
+let zone = {
+  x: canvas.width/2,
+  y: canvas.height/2,
+  r: 400,
+  shrink: 0.05
+};
+
+/* ===== CONTROLS ===== */
+let keys = {};
+document.addEventListener("keydown", e => keys[e.key]=true);
+document.addEventListener("keyup", e => keys[e.key]=false);
+
+/* SHOOT */
+document.addEventListener("click", ()=>{
+  bullets.push({
+    x: player.x,
+    y: player.y,
+    dx: 8,
+    dy: 0
+  });
+});
+
+/* ===== UPDATE ===== */
+function update(){
+
+  /* PLAYER MOVE */
+  if(keys["w"]) player.y -= player.speed;
+  if(keys["s"]) player.y += player.speed;
+  if(keys["a"]) player.x -= player.speed;
+  if(keys["d"]) player.x += player.speed;
+
+  /* BULLETS */
+  bullets.forEach((b,i)=>{
+    b.x += b.dx;
+    if(b.x > canvas.width) bullets.splice(i,1);
+  });
+
+  /* ENEMIES AI */
+  enemies.forEach((e,ei)=>{
+    let dx = player.x - e.x;
+    let dy = player.y - e.y;
+    let dist = Math.sqrt(dx*dx + dy*dy);
+
+    e.x += (dx/dist) * e.speed;
+    e.y += (dy/dist) * e.speed;
+
+    /* PLAYER HIT */
+    if(dist < e.size + player.size){
+      player.hp -= 1;
+    }
+
+    /* BULLET HIT */
+    bullets.forEach((b,bi)=>{
+      let d = Math.hypot(b.x-e.x, b.y-e.y);
+      if(d < e.size){
+        e.hp -= 25;
+        bullets.splice(bi,1);
+      }
+    });
+
+    if(e.hp <= 0){
+      enemies.splice(ei,1);
+    }
+  });
+
+  /* SAFE ZONE SHRINK */
+  zone.r -= zone.shrink;
+
+  /* DAMAGE OUTSIDE ZONE */
+  let distZone = Math.hypot(player.x-zone.x, player.y-zone.y);
+  if(distZone > zone.r){
+    player.hp -= 0.5;
+  }
+}
+
+/* ===== DRAW ===== */
+function draw(){
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  /* ZONE */
+  ctx.strokeStyle = "rgba(0,255,255,0.5)";
+  ctx.beginPath();
+  ctx.arc(zone.x,zone.y,zone.r,0,Math.PI*2);
+  ctx.stroke();
+
+  /* PLAYER */
+  ctx.fillStyle = "cyan";
+  ctx.beginPath();
+  ctx.arc(player.x,player.y,player.size,0,Math.PI*2);
+  ctx.fill();
+
+  /* ENEMIES */
+  ctx.fillStyle = "red";
+  enemies.forEach(e=>{
+    ctx.beginPath();
+    ctx.arc(e.x,e.y,e.size,0,Math.PI*2);
+    ctx.fill();
+  });
+
+  /* BULLETS */
+  ctx.fillStyle = "white";
+  bullets.forEach(b=>{
+    ctx.beginPath();
+    ctx.arc(b.x,b.y,4,0,Math.PI*2);
+    ctx.fill();
+  });
+
+  /* UI */
+  ctx.fillStyle = "white";
+  ctx.font = "18px Arial";
+  ctx.fillText("HP: " + Math.floor(player.hp), 20, 30);
+  ctx.fillText("Enemies: " + enemies.length, 20, 60);
+}
+
+/* ===== GAME LOOP ===== */
+function loop(){
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+
+</script>
+</body>
+</html>
